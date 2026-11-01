@@ -63,7 +63,36 @@ def _cmd_deactivate(args: argparse.Namespace) -> int:
 def _cmd_pay(args: argparse.Namespace) -> int:
     conn = db.connect()
     try:
-        sub = subscriptions.mark_paid(conn, _resolve_id(conn, args), args.date)
+        sub = subscriptions.mark_paid(
+            conn,
+            _resolve_id(conn, args),
+            args.date,
+            amount=args.amount,
+            note=args.note,
+            created_by=args.created_by,
+        )
+    except ValueError as e:
+        _print_err(str(e))
+        return 1
+    _print_ok(sub)
+    return 0
+
+
+def _cmd_payments(args: argparse.Namespace) -> int:
+    conn = db.connect()
+    try:
+        rows = subscriptions.list_payments(conn, _resolve_id(conn, args))
+    except ValueError as e:
+        _print_err(str(e))
+        return 1
+    _print_ok(rows)
+    return 0
+
+
+def _cmd_delete_payment(args: argparse.Namespace) -> int:
+    conn = db.connect()
+    try:
+        sub = subscriptions.delete_payment(conn, args.payment_id)
     except ValueError as e:
         _print_err(str(e))
         return 1
@@ -151,7 +180,21 @@ def build_parser() -> argparse.ArgumentParser:
     g_pay.add_argument("--plate")
     g_pay.add_argument("--room")
     p_pay.add_argument("--date", help="YYYY-MM-DD (defaults to today)")
+    p_pay.add_argument("--amount", type=int, help="Amount paid (defaults to the monthly fee)")
+    p_pay.add_argument("--note")
+    p_pay.add_argument("--created-by")
     p_pay.set_defaults(func=_cmd_pay)
+
+    p_payments = sub.add_parser("payments", help="List a subscription's payment history")
+    g_payments = p_payments.add_mutually_exclusive_group(required=True)
+    g_payments.add_argument("--id", type=int)
+    g_payments.add_argument("--plate")
+    g_payments.add_argument("--room")
+    p_payments.set_defaults(func=_cmd_payments)
+
+    p_delete_payment = sub.add_parser("delete-payment", help="Delete a mistakenly recorded payment")
+    p_delete_payment.add_argument("--payment-id", type=int, required=True)
+    p_delete_payment.set_defaults(func=_cmd_delete_payment)
 
     p_update = sub.add_parser(
         "update", help="Update a subscription's end date, guest name, or fee without resetting payment history"

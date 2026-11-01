@@ -29,6 +29,22 @@ CREATE TABLE IF NOT EXISTS notifications_outbox (
     UNIQUE(subscription_id, kind, days_before)
 );
 
+-- One row per recorded payment. subscriptions.last_paid_date is kept as a
+-- cache of MAX(paid_date) here, so due-date math and existing callers that
+-- read last_paid_date don't need to join.
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscription_id INTEGER NOT NULL REFERENCES subscriptions(id),
+    paid_date TEXT NOT NULL,
+    amount INTEGER,
+    note TEXT,
+    created_by TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_payments_subscription
+    ON payments(subscription_id, paid_date);
+
 -- One active subscription per room, enforced at the DB level (not just in
 -- register()'s pre-check) so two concurrent registrations can't both slip
 -- past a SELECT-then-INSERT race. NULLs (no room assigned) are exempt —
@@ -70,4 +86,17 @@ def _migrate(conn: sqlite3.Connection) -> None:
     existing = {row["name"] for row in conn.execute("PRAGMA table_info(subscriptions)")}
     if "last_paid_date" not in existing:
         conn.execute("ALTER TABLE subscriptions ADD COLUMN last_paid_date TEXT")
+        conn.commit()
+
+    # Databases from before the payments table only know the latest payment
+    # date. Carry it over as a single history row (amount unknown) so
+    # last_paid_date always equals MAX(paid_date) of a subscription's payments.
+    cursor = conn.execute(
+        "INSERT INTO payments (subscription_id, paid_date, note, created_at) "
+        "SELECT id, last_paid_date, 'migrated from last_paid_date', datetime('now') "
+        "FROM subscriptions "
+        "WHERE last_paid_date IS NOT NULL "
+        "AND id NOT IN (SELECT subscription_id FROM payments)"
+    )
+    if cursor.rowcount:
         conn.commit()
