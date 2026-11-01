@@ -101,6 +101,7 @@ def test_connect_carries_over_last_paid_date_from_an_old_database(tmp_path, monk
         (payment,) = payments.list_payments(conn, 1)
         assert payment["paid_date"] == "2026-09-05"
         assert payment["amount"] is None
+        assert payment["note"] is None
         assert payments.list_payments(conn, 2) == []
 
         # Running the migration again must not duplicate the row.
