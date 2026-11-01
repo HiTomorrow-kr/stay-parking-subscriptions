@@ -6,6 +6,15 @@
 
 parking-subscriptions is a standalone program that manages monthly parking subscriptions: registration, lookup, payment tracking, cancellation, and expiry/payment-due notifications. It has no dependency on any messaging platform (Telegram, Discord, etc.) — any orchestrator can drive it through its CLI or import it as a library.
 
+## Modules
+
+- `dates` — date parsing, month arithmetic and the rolling due-date rule. No database access.
+- `subscriptions` — register, look up, list, update and cancel subscriptions.
+- `payments` — record, list and delete payments; keeps `last_paid_date` in sync.
+- `notifications` — `check-expiry` and `check-payments`: scan subscriptions and queue outbox rows.
+- `outbox` — delivery-side I/O for orchestrators (claim, mark sent, prune).
+- `db` — connection, schema and migrations. `cli` — argument parsing and JSON output.
+
 ## Data Model
 
 - `subscriptions` — plate number, room, guest name, start/end date (end date is optional; omitting it makes the subscription open-ended, renewing until explicitly cancelled), monthly fee, status (`active`/`expired`/`cancelled`), `created_by`, `last_paid_date`. A partial unique index enforces one active subscription per room; rooms with no assignment (`NULL`) are exempt.

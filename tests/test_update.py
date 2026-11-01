@@ -1,6 +1,6 @@
 import pytest
 
-from parking_subscriptions import subscriptions
+from parking_subscriptions import payments, subscriptions
 
 
 def test_update_changes_only_given_fields(conn):
@@ -18,7 +18,7 @@ def test_update_preserves_payment_history(conn):
     sub = subscriptions.register(
         conn, plate_number="12가3456", start_date="2026-09-01", end_date="2026-10-01", room="101"
     )
-    subscriptions.mark_paid(conn, sub["id"], "2026-09-05")
+    payments.mark_paid(conn, sub["id"], "2026-09-05")
     updated = subscriptions.update(conn, sub["id"], end_date="2026-11-01")
     assert updated["end_date"] == "2026-11-01"
     assert updated["last_paid_date"] == "2026-09-05"
