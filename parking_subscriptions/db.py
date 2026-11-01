@@ -91,12 +91,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # Databases from before the payments table only know the latest payment
     # date. Carry it over as a single history row (amount unknown) so
     # last_paid_date always equals MAX(paid_date) of a subscription's payments.
-    cursor = conn.execute(
+    # Commit even when nothing was copied: sqlite3 opens a write transaction
+    # before any INSERT, and leaving it open would block other writers and
+    # make a caller's own BEGIN fail for as long as this connection lives.
+    conn.execute(
         "INSERT INTO payments (subscription_id, paid_date, note, created_at) "
         "SELECT id, last_paid_date, 'migrated from last_paid_date', datetime('now') "
         "FROM subscriptions "
         "WHERE last_paid_date IS NOT NULL "
         "AND id NOT IN (SELECT subscription_id FROM payments)"
     )
-    if cursor.rowcount:
-        conn.commit()
+    conn.commit()
