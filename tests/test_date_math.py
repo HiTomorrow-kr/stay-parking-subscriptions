@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from parking_subscriptions.subscriptions import _add_one_month, _is_paid_up, _next_due_date
+from parking_subscriptions.dates import add_one_month, is_paid_up, next_due_date
 
 
 @pytest.mark.parametrize(
@@ -16,19 +16,19 @@ from parking_subscriptions.subscriptions import _add_one_month, _is_paid_up, _ne
     ],
 )
 def test_add_one_month(start, expected):
-    assert _add_one_month(start) == expected
+    assert add_one_month(start) == expected
 
 
 def test_next_due_date_before_any_payment_is_start_date():
     sub = {"start_date": "2026-09-01", "last_paid_date": None}
-    assert _next_due_date(sub) == date(2026, 9, 1)
+    assert next_due_date(sub) == date(2026, 9, 1)
 
 
 def test_next_due_date_rolls_forward_from_last_payment_not_a_fixed_grid():
     # Paying a few days early still covers exactly one month from the
     # payment date, not the original contract-date grid.
     sub = {"start_date": "2026-09-01", "last_paid_date": "2026-09-28"}
-    assert _next_due_date(sub) == date(2026, 10, 28)
+    assert next_due_date(sub) == date(2026, 10, 28)
 
 
 @pytest.mark.parametrize(
@@ -41,4 +41,4 @@ def test_next_due_date_rolls_forward_from_last_payment_not_a_fixed_grid():
 )
 def test_is_paid_up_boundary(today, due, expected):
     sub = {"start_date": due.isoformat(), "last_paid_date": None}
-    assert _is_paid_up(sub, today) is expected
+    assert is_paid_up(sub, today) is expected

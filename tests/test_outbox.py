@@ -1,11 +1,11 @@
 from datetime import date
 
-from parking_subscriptions import outbox, subscriptions
+from parking_subscriptions import notifications, outbox, subscriptions
 
 
 def _queue_one_notification(conn):
     subscriptions.register(conn, plate_number="12가3456", start_date="2026-09-01", room="101")
-    subscriptions.check_payments(conn, today=date(2026, 9, 2))
+    notifications.check_payments(conn, today=date(2026, 9, 2))
 
 
 def test_fetch_unsent_returns_pending_rows(conn):

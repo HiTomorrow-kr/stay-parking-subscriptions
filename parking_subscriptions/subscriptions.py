@@ -1,20 +1,12 @@
-import calendar
 import sqlite3
-from datetime import datetime, date, timezone
+from datetime import date
 
-# --- Section: Domain Logic ---
-# All business rules for monthly parking subscriptions live here. This
-# module has no knowledge of Telegram, Discord, or any other bot framework.
+from . import dates
 
-DATE_FORMAT = "%Y-%m-%d"
-EXPIRY_THRESHOLDS = (7, 3, 1, 0)
-
-
-def _parse_date(value: str, field: str) -> date:
-    try:
-        return datetime.strptime(value, DATE_FORMAT).date()
-    except (ValueError, TypeError):
-        raise ValueError(f"Invalid {field}, expected YYYY-MM-DD: {value!r}")
+# --- Section: Subscriptions ---
+# Registration, lookup, update and cancellation of monthly parking
+# subscriptions. This module has no knowledge of Telegram, Discord, or any
+# other bot framework.
 
 
 def register(
@@ -66,15 +58,15 @@ def register(
             f"Room {room!r} already has an active subscription ({existing['plate_number']})"
         )
 
-    start = _parse_date(start_date, "start_date")
+    start = dates.parse_date(start_date, "start_date")
     end_iso = None
     if end_date is not None:
-        end = _parse_date(end_date, "end_date")
+        end = dates.parse_date(end_date, "end_date")
         if end <= start:
             raise ValueError("end_date must be after start_date")
         end_iso = end.isoformat()
 
-    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    created_at = dates.utc_timestamp()
     try:
         cursor = conn.execute(
             "INSERT INTO subscriptions "
@@ -162,40 +154,8 @@ def get_with_status(conn: sqlite3.Connection, subscription_id: int, today: date 
     deactivate/mark_paid where the extra field isn't relevant).
     """
     sub = get(conn, subscription_id)
-    sub["paid_current_month"] = _is_paid_up(sub, today or date.today())
+    sub["paid_current_month"] = dates.is_paid_up(sub, today or date.today())
     return sub
-
-
-def _add_one_month(d: date) -> date:
-    month, year = d.month + 1, d.year
-    if month > 12:
-        month, year = 1, year + 1
-    return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
-
-
-def _next_due_date(sub: dict) -> date:
-    """The date by which a fresh payment is required to stay paid up.
-
-    A payment covers exactly one month forward from whenever it was made
-    (rolling from the payment date, not a fixed calendar-month or a fixed
-    contract-date grid) — so paying a few days before the due date counts
-    as paying for the upcoming period, not "late for" the closing one.
-    Before any payment is ever recorded, the subscription is due from its
-    own start_date.
-    """
-    if not sub.get("last_paid_date"):
-        return _parse_date(sub["start_date"], "start_date")
-    return _add_one_month(_parse_date(sub["last_paid_date"], "last_paid_date"))
-
-
-def _is_paid_up(sub: dict, today: date) -> bool:
-    """Whether `sub` is paid up as of `today` (see _next_due_date).
-
-    Used by both list/show and check_payments, so the two always agree:
-    a subscription reported as paid here will never also get a
-    payment_due reminder, and vice versa.
-    """
-    return today < _next_due_date(sub)
 
 
 def list_subscriptions(
@@ -215,7 +175,7 @@ def list_subscriptions(
             subscriptions that have no room listed last. Each record
             includes a computed "paid_current_month" bool: whether the
             subscription is paid up through its next rolling due date (see
-            _is_paid_up / _next_due_date) — not the calendar month.
+            dates.is_paid_up / dates.next_due_date) — not the calendar month.
     """
     today = today or date.today()
     # Purely-numeric rooms sort numerically; anything else (should not
@@ -235,32 +195,8 @@ def list_subscriptions(
 
     result = [dict(row) for row in rows]
     for r in result:
-        r["paid_current_month"] = _is_paid_up(r, today)
+        r["paid_current_month"] = dates.is_paid_up(r, today)
     return result
-
-
-def mark_paid(conn: sqlite3.Connection, subscription_id: int, paid_date: str | None = None) -> dict:
-    """Records a payment for a subscription.
-
-    Args:
-        conn: Open database connection.
-        subscription_id: The subscription being paid for.
-        paid_date: Date the payment was made (YYYY-MM-DD), or None for today.
-
-    Returns:
-        dict: The updated subscription record.
-
-    Raises:
-        ValueError: If no subscription exists with that id, or paid_date is malformed.
-    """
-    get(conn, subscription_id)  # raises if missing
-    paid = _parse_date(paid_date, "paid_date") if paid_date else date.today()
-    conn.execute(
-        "UPDATE subscriptions SET last_paid_date = ? WHERE id = ?",
-        (paid.isoformat(), subscription_id),
-    )
-    conn.commit()
-    return get(conn, subscription_id)
 
 
 def update(
@@ -297,8 +233,8 @@ def update(
         raise ValueError("Nothing to update: pass end_date, guest_name, and/or monthly_fee")
 
     if end_date is not None:
-        start = _parse_date(sub["start_date"], "start_date")
-        end = _parse_date(end_date, "end_date")
+        start = dates.parse_date(sub["start_date"], "start_date")
+        end = dates.parse_date(end_date, "end_date")
         if end <= start:
             raise ValueError("end_date must be after start_date")
         conn.execute("UPDATE subscriptions SET end_date = ? WHERE id = ?", (end.isoformat(), subscription_id))
@@ -326,121 +262,3 @@ def deactivate(conn: sqlite3.Connection, subscription_id: int) -> dict:
     )
     conn.commit()
     return get(conn, subscription_id)
-
-
-def _queue_notification(
-    conn: sqlite3.Connection, subscription_id: int, kind: str, days_before: int, message: str, created_at: str
-) -> int:
-    """Queues an outbox row, ignoring a duplicate (subscription, kind, days_before).
-
-    Returns:
-        int: 1 if a new row was queued, 0 if it was already there.
-    """
-    cursor = conn.execute(
-        "INSERT OR IGNORE INTO notifications_outbox "
-        "(subscription_id, kind, days_before, message, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (subscription_id, kind, days_before, message, created_at),
-    )
-    return cursor.rowcount
-
-
-def _expiry_soon_message(sub: dict, days_left: int) -> str:
-    label = f"{sub['room']}호 " if sub.get("room") else ""
-    if days_left == 0:
-        return f"[정기 주차 알림] {label}{sub['plate_number']} 정기 주차권이 오늘({sub['end_date']}) 만료됩니다."
-    return (
-        f"[정기 주차 알림] {label}{sub['plate_number']} 정기 주차권이 "
-        f"{sub['end_date']}에 만료됩니다 ({days_left}일 남음)."
-    )
-
-
-def _expired_message(sub: dict) -> str:
-    label = f"{sub['room']}호 " if sub.get("room") else ""
-    return f"[정기 주차 만료] {label}{sub['plate_number']} 정기 주차권이 만료되었습니다 ({sub['end_date']}). 갱신이 필요합니다."
-
-
-def check_expiry(conn: sqlite3.Connection, today: date | None = None) -> dict:
-    """Scans active subscriptions and queues expiry notifications.
-
-    Queues an 'expiry_soon' notification at 7/3/1/0 days before end_date, and
-    an 'expired' notification (plus a status flip to 'expired') once the end
-    date has passed. Uses INSERT OR IGNORE against a UNIQUE constraint so
-    repeated runs never queue duplicate notifications for the same
-    (subscription, kind, days_before).
-
-    Args:
-        conn: Open database connection.
-        today: Override for "today" (used in tests); defaults to date.today().
-
-    Returns:
-        dict: {"checked": <active subscriptions scanned>, "queued": <notifications queued>}
-    """
-    today = today or date.today()
-    active = list_subscriptions(conn, status="active")
-    queued = 0
-    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-
-    for sub in active:
-        if sub["end_date"] is None:
-            continue  # open-ended subscription: renews until cancelled
-
-        end = _parse_date(sub["end_date"], "end_date")
-        days_left = (end - today).days
-
-        if days_left in EXPIRY_THRESHOLDS:
-            queued += _queue_notification(
-                conn, sub["id"], "expiry_soon", days_left, _expiry_soon_message(sub, days_left), created_at
-            )
-
-        if days_left < 0:
-            conn.execute(
-                "UPDATE subscriptions SET status = 'expired' WHERE id = ?", (sub["id"],)
-            )
-            queued += _queue_notification(conn, sub["id"], "expired", 0, _expired_message(sub), created_at)
-
-    conn.commit()
-    return {"checked": len(active), "queued": queued}
-
-
-def _payment_due_message(sub: dict, due_date: date) -> str:
-    label = f"{sub['room']}호 " if sub.get("room") else ""
-    return (
-        f"[정기 주차 미납] {label}{sub['plate_number']} 정기 주차 결제가 필요합니다 "
-        f"(결제일: {due_date.isoformat()})."
-    )
-
-
-def check_payments(conn: sqlite3.Connection, today: date | None = None) -> dict:
-    """Scans active subscriptions and queues one reminder per missed due date.
-
-    See _next_due_date for how the due date rolls forward from the last
-    payment. Keying the outbox row on the due date itself (rather than
-    today's date) means a still-unpaid subscription gets exactly one
-    reminder for that due date — not a fresh one every day — and a new
-    reminder only appears once a *later* due date is also missed.
-
-    Args:
-        conn: Open database connection.
-        today: Override for "today" (used in tests); defaults to date.today().
-
-    Returns:
-        dict: {"checked": <active subscriptions scanned>, "queued": <notifications queued>}
-    """
-    today = today or date.today()
-    active = list_subscriptions(conn, status="active", today=today)
-    queued = 0
-    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-
-    for sub in active:
-        if sub["paid_current_month"]:
-            continue
-
-        due_date = _next_due_date(sub)
-        queued += _queue_notification(
-            conn, sub["id"], f"payment_due:{due_date.isoformat()}", 0,
-            _payment_due_message(sub, due_date), created_at,
-        )
-
-    conn.commit()
-    return {"checked": len(active), "queued": queued}
