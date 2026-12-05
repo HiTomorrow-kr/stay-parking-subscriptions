@@ -1,8 +1,8 @@
-# parking-subscriptions
+# stay-parking-subscriptions
 
 한국어 | [English](../README.md)
 
-parking-subscriptions는 정기(월) 주차권의 등록, 결제, 만료를 관리한다.
+stay-parking-subscriptions는 정기(월) 주차권의 등록, 결제, 만료를 관리한다.
 
 ## 주요 기능
 
@@ -13,8 +13,8 @@ parking-subscriptions는 정기(월) 주차권의 등록, 결제, 만료를 관�
 ## 시작하기
 
 ```bash
-git clone https://github.com/HiTomorrow-kr/parking-subscriptions.git
-cd parking-subscriptions
+git clone https://github.com/HiTomorrow-kr/stay-parking-subscriptions.git
+cd stay-parking-subscriptions
 pip install -e .
 ```
 

@@ -4,7 +4,7 @@
 
 ## Overview
 
-parking-subscriptions is a standalone program that manages monthly parking subscriptions: registration, lookup, payment tracking, cancellation, and expiry/payment-due notifications. It has no dependency on any messaging platform (Telegram, Discord, etc.) — any orchestrator can drive it through its CLI or import it as a library.
+stay-parking-subscriptions is a standalone program that manages monthly parking subscriptions: registration, lookup, payment tracking, cancellation, and expiry/payment-due notifications. It has no dependency on any messaging platform (Telegram, Discord, etc.) — any orchestrator can drive it through its CLI or import it as a library.
 
 ## Modules
 

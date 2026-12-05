@@ -97,7 +97,7 @@ def _add_lookup_args(parser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="parking-subscriptions")
+    parser = argparse.ArgumentParser(prog="stay-parking-subscriptions")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_register = sub.add_parser("register", help="Register a new monthly parking subscription")

@@ -1,8 +1,8 @@
-# parking-subscriptions
+# stay-parking-subscriptions
 
 [한국어](docs/readme-ko.md) | English
 
-parking-subscriptions keeps track of monthly parking subscriptions: registration, payments and expiry.
+stay-parking-subscriptions keeps track of monthly parking subscriptions: registration, payments and expiry.
 
 ## Key Features
 
@@ -13,8 +13,8 @@ parking-subscriptions keeps track of monthly parking subscriptions: registration
 ## Getting Started
 
 ```bash
-git clone https://github.com/HiTomorrow-kr/parking-subscriptions.git
-cd parking-subscriptions
+git clone https://github.com/HiTomorrow-kr/stay-parking-subscriptions.git
+cd stay-parking-subscriptions
 pip install -e .
 ```
 
