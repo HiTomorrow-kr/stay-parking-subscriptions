@@ -40,3 +40,11 @@ def test_check_expiry_ignores_subscriptions_far_from_any_threshold(conn):
 
     result = notifications.check_expiry(conn, today=date(2026, 9, 15))
     assert result == {"checked": 1, "queued": 0}
+
+
+def test_an_extended_subscription_is_warned_again_before_its_new_end(conn):
+    sub = subscriptions.register(conn, plate_number="12가3456", start_date="2026-09-01",
+                                 end_date="2026-10-01", room="101")
+    assert notifications.check_expiry(conn, today=date(2026, 9, 24))["queued"] == 1
+    subscriptions.update(conn, sub["id"], end_date="2026-11-01")
+    assert notifications.check_expiry(conn, today=date(2026, 10, 25))["queued"] == 1

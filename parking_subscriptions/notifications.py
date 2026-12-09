@@ -46,7 +46,9 @@ def _expired_message(sub: dict) -> str:
 def check_expiry(conn: sqlite3.Connection, today: date | None = None) -> dict:
     """Scans active subscriptions and queues expiry notifications.
 
-    Queues an 'expiry_soon' notification at 7/3/1/0 days before end_date, and
+    Queues an 'expiry_soon:<end_date>' notification at 7/3/1/0 days before
+    end_date (keyed on the end date, so a subscription extended after its
+    warnings went out is warned again before the new date), and
     an 'expired' notification (plus a status flip to 'expired') once the end
     date has passed. Uses INSERT OR IGNORE against a UNIQUE constraint so
     repeated runs never queue duplicate notifications for the same
@@ -73,7 +75,8 @@ def check_expiry(conn: sqlite3.Connection, today: date | None = None) -> dict:
 
         if days_left in EXPIRY_THRESHOLDS:
             queued += _queue_notification(
-                conn, sub["id"], "expiry_soon", days_left, _expiry_soon_message(sub, days_left), created_at
+                conn, sub["id"], f"expiry_soon:{sub['end_date']}", days_left,
+                _expiry_soon_message(sub, days_left), created_at,
             )
 
         if days_left < 0:
