@@ -9,6 +9,9 @@ description = "Manages monthly parking subscriptions: registration, tracking, an
 requires-python = ">=3.11"
 readme = "README.md"
 
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
 [project.scripts]
 parking-subscriptions = "parking_subscriptions.cli:main"
 
