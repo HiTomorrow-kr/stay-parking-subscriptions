@@ -88,6 +88,15 @@ def _cmd_prune_outbox(conn, args: argparse.Namespace):
     return {"deleted": outbox.prune_sent(conn, older_than_days=args.older_than_days)}
 
 
+def _cmd_outbox_pending(conn, args: argparse.Namespace):
+    return [{"id": row["id"], "message": row["message"]} for row in outbox.fetch_unsent(conn)]
+
+
+def _cmd_outbox_mark_sent(conn, args: argparse.Namespace):
+    outbox.mark_sent(conn, args.id)
+    return {"id": args.id}
+
+
 def _add_lookup_args(parser: argparse.ArgumentParser) -> None:
     """Adds the mutually exclusive --id/--plate/--room group read by _resolve_id."""
     group = parser.add_mutually_exclusive_group(required=True)
@@ -156,6 +165,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_prune = sub.add_parser("prune-outbox", help="Delete delivered notifications older than the retention window")
     p_prune.add_argument("--older-than-days", type=int, default=30)
     p_prune.set_defaults(func=_cmd_prune_outbox)
+
+    p_pending = sub.add_parser("outbox-pending", help="List queued notifications not yet delivered")
+    p_pending.set_defaults(func=_cmd_outbox_pending)
+
+    p_mark_sent = sub.add_parser("outbox-mark-sent", help="Mark a queued notification as delivered")
+    p_mark_sent.add_argument("--id", type=int, required=True)
+    p_mark_sent.set_defaults(func=_cmd_outbox_mark_sent)
 
     return parser
 

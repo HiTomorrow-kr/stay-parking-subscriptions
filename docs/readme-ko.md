@@ -32,6 +32,8 @@ python -m parking_subscriptions delete-payment --payment-id 3  # 잘못 기록�
 python -m parking_subscriptions deactivate --room 101
 python -m parking_subscriptions check-expiry    # 만료가 다가온 주차권의 알림을 큐에 쌓음
 python -m parking_subscriptions check-payments  # 결제일이 된 주차권의 알림을 큐에 쌓음
+python -m parking_subscriptions outbox-pending  # 아직 발송하지 않은 알림 목록
+python -m parking_subscriptions outbox-mark-sent --id 3  # 알림을 발송 완료로 표시
 python -m parking_subscriptions prune-outbox --older-than-days 30  # 30일이 지난 발송 완료 알림을 삭제
 ```
 
