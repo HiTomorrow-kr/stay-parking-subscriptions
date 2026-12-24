@@ -48,10 +48,13 @@ def mark_paid(
 
     Raises:
         ValueError: If no subscription exists with that id, paid_date is
-            malformed, or amount is negative.
+            malformed or in the future, or amount is negative.
     """
     sub = get(conn, subscription_id)  # raises if missing
     paid = dates.parse_date(paid_date, "paid_date") if paid_date else date.today()
+    if paid > date.today():
+        # A mistyped year would count as paid until then, silencing the reminders.
+        raise ValueError(f"paid_date must not be in the future: {paid.isoformat()}")
     if amount is None:
         amount = sub["monthly_fee"]
     elif amount < 0:

@@ -2,9 +2,9 @@ import sqlite3
 
 # --- Section: Outbox Access ---
 # Pure I/O helpers with no business logic (no expiry math, no message
-# composition) — safe for an orchestrator to import directly instead of
-# going through the CLI, since delivery (who/how to notify) is the
-# orchestrator's job, not this program's.
+# composition). Delivery (who/how to notify) is the orchestrator's job; it
+# reaches these through the CLI (outbox-pending, outbox-mark-sent), not by
+# importing this program or touching its database.
 
 
 def fetch_unsent(conn: sqlite3.Connection) -> list[dict]:

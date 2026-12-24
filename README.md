@@ -32,6 +32,8 @@ python -m parking_subscriptions delete-payment --payment-id 3  # remove a paymen
 python -m parking_subscriptions deactivate --room 101
 python -m parking_subscriptions check-expiry    # queue notifications for subscriptions about to expire
 python -m parking_subscriptions check-payments  # queue notifications for payments that are due
+python -m parking_subscriptions outbox-pending  # list queued notifications not yet delivered
+python -m parking_subscriptions outbox-mark-sent --id 3  # mark a queued notification as delivered
 python -m parking_subscriptions prune-outbox --older-than-days 30  # delete delivered notifications older than 30 days
 ```
 

@@ -1,17 +1,9 @@
 ---
 name: Feature request
-about: Suggest a new feature or an improvement to an existing workflow.
+about: Suggest something new or better.
 labels: enhancement
 ---
 
-## Problem to solve
+## What and why
 
-<!-- Describe what is inconvenient or missing in the current workflow. -->
-
-## Proposed behavior
-
-<!-- Describe the input you want to use and the result you expect. -->
-
-## Acceptance criteria
-
-<!-- Describe the behavior or results that would make this feature complete. -->
+<!-- What should change, and the problem it solves. -->
