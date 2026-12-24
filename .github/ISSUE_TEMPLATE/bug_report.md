@@ -1,25 +1,11 @@
 ---
 name: Bug report
-about: Report an execution error or incorrect result.
+about: Something does not work as expected.
 labels: bug
 ---
 
-## Problem
+## What happened
 
-<!-- Describe the task you were performing and the problem you encountered. -->
+<!-- What you did, what you expected, and what happened instead. Logs or screenshots help. -->
 
-## Steps to reproduce
-
-<!-- Include the command you ran or the steps in the app, and the files or settings needed to reproduce the problem. -->
-
-```bash
-
-```
-
-## Expected and actual results
-
-<!-- Compare the expected behavior with the actual result. Include error logs or screenshots if available. -->
-
-## Environment
-
-<!-- Version, OS and anything else that matters, such as the GPU. -->
+## How to reproduce
